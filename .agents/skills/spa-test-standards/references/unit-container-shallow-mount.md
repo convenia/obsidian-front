@@ -40,15 +40,17 @@ describe('MyContainer', () => {
 
 ## Mutation-proofing: in-flight request guard
 
-"Don't trigger a second request while one is already in flight": simulate a promise that never resolves, fire the trigger event twice, and assert `toHaveBeenCalledTimes(1)`. Without this, a mutation that removes the "request in flight" guard slips through:
+"Don't trigger a second request while one is already in flight": mock the fetch with a promise that never resolves, fire the trigger twice, and assert `toHaveBeenCalledTimes(1)`. Without this, a mutation that removes the "request in flight" guard slips through. Call the handler without `await`: it awaits the pending fetch, so awaiting it would hang the test until Vitest's timeout instead of checking the guard.
 
 ```js
 it('should not trigger a second fetch while a request is still in flight', async () => {
-  const fetchSomething = vi.fn().mockImplementation(() => new Promise(() => {})) // never resolves
+  const pendingFetch = new Promise(() => {})
+  const fetchSomething = vi.fn().mockReturnValue(pendingFetch)
   const wrapper = buildWrapper({ actions: { fetchSomething } })
 
-  await wrapper.vm.onScrollLimitReached()
-  await wrapper.vm.onScrollLimitReached()
+  wrapper.vm.onScrollLimitReached()
+  wrapper.vm.onScrollLimitReached()
+  await wrapper.vm.$nextTick()
 
   expect(fetchSomething).toHaveBeenCalledTimes(1)
 })

@@ -2,7 +2,7 @@
 
 **When to use:** the feature already has (or, for a brand-new feature, its backend is pure REST and a sibling feature in the same app already sets this precedent — check before introducing it) a `src/<Feature>/mocks/` folder built on `miragejs`. Don't bolt this pattern onto a feature that mocks purely via `page.route`/`mockFromList`, and don't add ad-hoc `page.route` handlers for an endpoint a Mirage route already serves — pick one mechanism per endpoint.
 
-**How to tell a feature uses this pattern**: `ls src/<Feature>/mocks/` exists with `models/`, `factories/`, `routes/` subfolders, and `grep -r miragejs src/<Feature>` returns hits. If instead the feature's Playwright specs mock everything via `page.route(...)`/`mockFromList(json, page, graphQLMocker)` with no `src/<Feature>/mocks/miragejs` folder, that feature uses the plain `page.route` pattern — stay consistent with it (`templates/integration-page-object.md`), don't introduce Mirage there without a deliberate decision.
+**How to tell a feature uses this pattern**: `ls src/<Feature>/mocks/` exists with `models/`, `factories/`, `routes/` subfolders, and `grep -r miragejs src/<Feature>` returns hits. If instead the feature's Playwright specs mock everything via `page.route(...)`/`mockFromList(json, page, graphQLMocker)` with no `src/<Feature>/mocks/miragejs` folder, that feature's existing REST mocks stay on that pattern (`references/integration-page-object.md`); a new REST mock there still prefers Mirage, per `SKILL.md` § "Mocking backend for integration tests".
 
 **Scaffolding the src side:** invoke the `convenia-mirage-mocks:mirage-mocks` skill for models/factories/routes/aggregators (see `SKILL.md` § "Migrating a feature's mocks to MirageJS"). The snippets below are the fallback when that skill isn't available, and the reference for the Playwright side, which this skill owns.
 
@@ -10,8 +10,9 @@
 
 ## Feature-local mock server pieces
 
+`src/MyFeature/mocks/models/index.js`:
+
 ```js
-// src/MyFeature/mocks/models/index.js
 import { Model } from 'miragejs'
 
 export default {
@@ -19,8 +20,9 @@ export default {
 }
 ```
 
+`src/MyFeature/mocks/factories/itemFactory.js`:
+
 ```js
-// src/MyFeature/mocks/factories/itemFactory.js
 import { Factory } from 'miragejs'
 import { faker } from '@faker-js/faker'
 
@@ -33,15 +35,13 @@ export default {
 }
 ```
 
+`src/MyFeature/mocks/routes/index.js`, where `window.__<feature>MockConfig` is how a Playwright spec flips the route to a failure scenario at runtime without redefining the handler (see `setMirageMockConfig` below):
+
 ```js
-// src/MyFeature/mocks/routes/index.js
 import { Response } from 'miragejs'
 import { get_items, delete_item } from '../../services/names'
 import { paginate } from '../../../mocks/utils'
 
-// window.__<feature>MockConfig is how a Playwright spec flips this route to
-// a failure scenario at runtime without redefining the handler — see
-// `setMirageMockConfig` below.
 const getMockConfig = () => window.__myFeatureMockConfig || {}
 
 export default function myFeatureRoutes (restPrefix) {
@@ -67,8 +67,9 @@ export default function myFeatureRoutes (restPrefix) {
 }
 ```
 
+`src/MyFeature/mocks/seeds/index.js`:
+
 ```js
-// src/MyFeature/mocks/seeds/index.js
 export default function myFeatureSeeds (server) {
   server.createList('item', 10)
 }
@@ -78,22 +79,25 @@ export default function myFeatureSeeds (server) {
 
 ## Playwright side: seeding and runtime config
 
+`tests/specs/MyFeature/fixtures/index.js`:
+
 ```js
-// tests/specs/MyFeature/fixtures/index.js
 export const defaultItems = [
   { id: 'item-1', name: 'Item 01' },
 ]
 ```
 
+`pages/MyFeaturePage.js`, with the same `(logged, graphQLMocker)` constructor as every other Page Object (`references/integration-page-object.md`), so a feature that mixes Mirage REST with GraphQL still reaches `graphQLMocker`. `setMockConfig` flips a `mockConfig` flag after the page already navigated, to simulate a failure on a later action without re-mocking everything:
+
 ```js
-// pages/MyFeaturePage.js
 import { addMirage, setMirageMockConfig } from '@tests:utils/index.js'
 import { defaultItems } from '../fixtures'
 
 export default class MyFeaturePage {
-  constructor (logged) {
+  constructor (logged, graphQLMocker) {
     this.logged = logged
     this.page = logged.page
+    this.graphQLMocker = graphQLMocker
   }
 
   async mockAPIData ({ items = defaultItems, mockConfig = {}, createRandom = 0 } = {}) {
@@ -108,20 +112,19 @@ export default class MyFeaturePage {
     await this.page.goto('/my-feature')
   }
 
-  // Flip a mockConfig flag AFTER the page already navigated/mocked, to
-  // simulate a failure on a subsequent action without re-mocking everything.
   async setMockConfig (mockConfig = {}) {
     await setMirageMockConfig(this.page, { storageKey: 'myFeature', mockConfig })
   }
 }
 ```
 
+`specs/MyFeature.spec.js`:
+
 ```js
-// specs/MyFeature.spec.js
-test('should show an error when the items list fails', { tag: '@always' }, async ({ myFeaturePage, page }) => {
+test('should show an error when the items list fails', async ({ myFeaturePage, page }) => {
   await myFeaturePage.mockAPIData({ mockConfig: { failItemsList: true } })
 
-  await expect(page.getByText('Houve um erro ao listar os itens.')).toBeVisible()
+  await expect(page.getByTestId('feedback-error-0')).toHaveText('Houve um erro ao listar os itens.')
 })
 ```
 

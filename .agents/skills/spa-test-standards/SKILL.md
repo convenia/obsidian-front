@@ -1,45 +1,27 @@
 ---
 name: spa-test-standards
 description: >
-  Senior testing standard for Convenia Vue SPAs: how to decide between unit
-  tests (Vitest) and integration tests (Playwright), canonical generic
-  templates per layer in templates/ (pure function, store/Vuex with logic,
-  Options API container without mount, container/component via shallowMount,
-  Page Object Model and Playwright spec, plus a MirageJS REST mock server
-  template for features that ship src/<Feature>/mocks/ on miragejs),
-  selector rules (getByTestId/getByRole, never waitForTimeout/setTimeout),
-  and mutation-testing mindset (every assertion must catch a real behavior
-  change, not just execute the line). Use when writing, reviewing, splitting,
-  or refactoring Playwright specs in tests/specs/** or unit tests in
-  src/**/tests/** in any Vue feature/project at Convenia — the templates are
-  generic and applicable to any Convenia SPA, not tied to a specific feature
-  or repo. Also decides, per feature, whether integration mocks should go
-  through MirageJS or plain page.route/mockFromList, and flags MirageJS-
-  specific issues (dead models/factories, hardcoded routes with no failure
-  branch, competing page.route for a Mirage-served endpoint) — see "Mocking
-  backend for integration tests". When a task asks to migrate a feature's
-  REST mocks to MirageJS (or to add Mirage to a feature), it invokes the
-  peer skill `convenia-mirage-mocks:mirage-mocks` for the src/<Feature>/mocks
-  scaffolding and keeps ownership of the Playwright side (POM, fixtures,
-  storageKey, spec) — see "Migrating a feature's mocks to MirageJS". Also validates a PR's diff coverage
-  against the team's minimum threshold and writes the missing unit/integration
-  tests when it falls short — see "Coverage gate". Also audits a branch/PR's
-  test quality (not just its coverage number) and produces a findings list
-  gated per-item behind a user choice to fix/skip/discard before writing
-  anything — see "Review mode". Also invocable directly via /test-standards;
-  carries a self-updating field-notes log (templates/field-notes.md) of
-  lessons learned across past sessions, gated by user approval before
-  anything is written — see "Continuous learning loop".
+  Use when writing, reviewing, splitting, or deciding whether to write Vitest unit tests
+  or Playwright integration specs in a Convenia Vue SPA — unit vs integration choice,
+  per-layer templates, MirageJS vs page.route mocks, PR diff-coverage gate, test-quality
+  review of a branch. Triggers: tests/specs/**, src/**/tests/**, "write the tests",
+  "review the tests of this PR", "diff coverage". Do NOT use for the Vue/SCSS code
+  itself (frontend-development) or for src/<Feature>/mocks scaffolding (mirage-mocks).
 metadata:
   category: testing
-  version: "3.6.1"
+  version: "1.0.0"
 ---
 
 # SPA Test Standards (Convenia)
 
+**First step, every task:** before reading the code under test or deciding
+anything, read `references/field-notes.md` and, when it exists,
+`~/.ai-devtools/frontend-development/test-field-notes.md`. Their entries are
+rules for this task — see "Field notes".
+
 ## When to use
 - Writing or reviewing a Playwright spec (integration) or a Vitest unit test.
-- Bootstrapping a new feature's test suite from scratch, replicating a canonical pattern (see `templates/`).
+- Bootstrapping a new feature's test suite from scratch, replicating a canonical pattern (see `references/`).
 - Deciding whether an existing integration test should become a unit test, or whether a new unit test makes an integration test redundant.
 - Splitting a large/slow spec file into smaller files, or extracting a helper shared between specs.
 - An integration test fails and it's unclear whether it's a real regression or an environment issue.
@@ -52,63 +34,54 @@ metadata:
   just line coverage) and deciding, item by item, which findings to actually
   act on — see "Review mode".
 
-## Continuous learning loop (read + propose + write, gated by your approval)
-This skill accumulates real field experience across sessions instead of staying
-static — that's what makes it a senior standard rather than a fixed checklist.
-`templates/field-notes.md` is a living, append-only log; treat its entries as
+## Field notes (team log + personal log, writes gated by approval)
+Lessons from real sessions live in two logs. Treat every entry in both as
 carrying the same authority as the permanent sections below, just not yet
-consolidated into them. Nothing is written to `field-notes.md` or `SKILL.md`
-without your explicit sign-off first — a wrong or noisy "lesson" that slips in
-unreviewed is worse than no lesson at all.
+consolidated into them.
 
-1. **Read first.** At the start of any task this skill handles, read
-   `templates/field-notes.md`. Apply its entries alongside the rules in this
-   file — an un-consolidated field note is still a rule, not a suggestion.
+- **Team log** — `references/field-notes.md`, shipped with this plugin and
+  read-only at runtime. It changes only through a pull request to the
+  marketplace repo.
+- **Personal log** — `~/.ai-devtools/frontend-development/test-field-notes.md`,
+  the developer's own durable notes, outside any working tree. It may not
+  exist yet.
+
+1. **Read first.** At the start of any task this skill handles, read the team
+   log and, when it exists, the personal log. Apply their entries alongside the
+   rules in this file.
 2. **Draft, don't write, at the end.** Before finishing, ask: did this task
-   surface a genuinely new, non-obvious, reusable lesson — a flakiness root
-   cause, a decision-rule edge case, a mock/selector gotcha, a correction you
-   gave about how testing should be done at Convenia? If yes, draft the exact
-   dated bullet (generalized: no feature names, ticket/PR numbers) but do
-   **not** append it yet. If it's a one-off detail specific to a single
-   feature with no reusable technique, don't draft anything — this log is for
-   durable technique, not per-feature trivia.
-3. **Halt at a User-Input Gate before writing anything.** Present the drafted
-   bullet(s) — and, if 3+ notes now point at the same underlying issue, the
-   proposed consolidation into a permanent `SKILL.md` section — and invoke a
-   User-Input Gate (`AskUserQuestion` on Claude Code) with options such as
-   "Aprovar como está" / "Editar" / "Descartar". This is a tool call, not a
-   numbered list in text — see the `user-input-gates` skill's User Interaction
-   Protocol. Only after explicit approval:
-   - Append the (possibly edited) bullet to `field-notes.md` in its documented
-     format.
-   - If consolidating, fold the pattern into the relevant permanent section
-     (anti-patterns, decision rules, diagnosis, mock isolation, etc.), delete
-     the superseded raw entries from `field-notes.md`, and bump
-     `metadata.version` in this file's frontmatter (patch for a plain
-     field-note addition, minor when a consolidation promotes something into
-     a permanent section, or when the coverage-gate behavior itself changes).
-   - If the user edits or discards the draft instead, use exactly what they
-     approved (or write nothing) — never fall back to your own original
-     wording after they've changed it.
-4. **Also invocable directly** via `/test-standards` (force-load this skill
-   for the current task) and `/test-standards-learn "<lesson>"` (draft a
-   lesson immediately from your own words, without waiting for a task's
-   natural end — still gated by the same approval step before it's written).
+   surface a new, non-obvious, reusable lesson — a flakiness root cause, a
+   decision-rule edge case, a mock/selector gotcha, a correction the user gave
+   about how testing is done at Convenia — that neither log already holds? If
+   yes, draft the exact bullet in the team log's documented format,
+   generalized (no feature names, ticket or PR numbers). A one-off detail of a
+   single feature is not a lesson; draft nothing.
+3. **Halt before writing anything** and require an explicit user choice per
+   `user-input-gates` § User Interaction Protocol, showing the drafted
+   bullet(s) with the options approve / edit / discard. Only after approval,
+   append exactly what the user approved to the personal log, creating the
+   file and its `~/.ai-devtools/frontend-development/` directory when absent.
+   Never write into this plugin's own files.
+4. **Promote to the team.** When a personal note proves useful beyond one
+   developer, or 3+ notes across both logs point at the same issue, suggest
+   opening a pull request to the marketplace repo that adds it to
+   `references/field-notes.md` or folds the pattern into the matching
+   permanent section here. Suggest it; never open it unasked.
 
 ## Mindset: a test only counts if it catches a mutation
 Line coverage proves the code **ran**, not that the **right value was verified**. When writing or reviewing a test, ask: *"if someone swapped this `&&` for `||`, this `>` for `>=`, inverted this `if`, swapped this value for another, or deleted this early `return` — would any test break?"* If the answer is no, the test gives false confidence. Practical checklist:
 
-1. **Test both sides of every conditional**, not just the happy path. A removed/inverted guard is only caught if a test exists for each side. → see `templates/unit-container-shallow-mount.md` (in-flight request guard).
+1. **Test both sides of every conditional**, not just the happy path. A removed/inverted guard is only caught if a test exists for each side. → see `references/unit-container-shallow-mount.md` (in-flight request guard).
 2. **Assert the exact value, not just presence.** Prefer `toBe`/`toEqual` with the actual expected value over `toBeTruthy()`/`toBeDefined()`/`toBeGreaterThan(0)` when the exact value is known — presence doesn't catch a wrong value.
 3. **Verify the exact arguments of every relevant call.** `toHaveBeenCalledWith(fullObject)`, not just `toHaveBeenCalled()` — a call with the wrong object still "passes" the second check.
-4. **Explicitly test the "should NOT call" case** as much as the "should call" case. Most real regressions are a removed guard or early return, and that only surfaces if there's an `expect(fn).not.toHaveBeenCalled()` in the scenario where the call shouldn't happen. → see `templates/unit-container-shallow-mount.md` (in-flight request guard).
-5. **Cover boundary values**, not just a "generic case": `0`, negative, above the allowed maximum, empty string, empty array, `undefined`/`null`, one item vs. multiple items. → see `templates/unit-pure-function.md`.
-6. **When logic aggregates/filters by flags**, test that turning ONE flag off actually excludes the corresponding field from the result — don't just test "with everything on". → see `templates/unit-pure-function.md`.
+4. **Explicitly test the "should NOT call" case** as much as the "should call" case. Most real regressions are a removed guard or early return, and that only surfaces if there's an `expect(fn).not.toHaveBeenCalled()` in the scenario where the call shouldn't happen. → see `references/unit-container-shallow-mount.md` (in-flight request guard).
+5. **Cover boundary values**, not just a "generic case": `0`, negative, above the allowed maximum, empty string, empty array, `undefined`/`null`, one item vs. multiple items. → see `references/unit-pure-function.md`.
+6. **When logic aggregates/filters by flags**, test that turning ONE flag off actually excludes the corresponding field from the result — don't just test "with everything on". → see `references/unit-pure-function.md`.
 7. **A whole return object → `toEqual(fullObject)`**, not three loose `toBe` calls on the fields you "remembered to test". This catches mutations in fields nobody thought to check individually.
 8. This doesn't mean inflating the `it()` count: two related `expect()` calls that validate facets of the same result belong in the same test. The criterion is "does this test fail if the behavior changes", not "how many tests do I have".
 
 ## Common anti-patterns (don't do this)
-Recurring findings in tests that "pass today" but a good portion wouldn't catch a real regression. If you recognize one of these while writing or reviewing a test, stop and fix it before moving on — details and before/after examples in `templates/anti-patterns.md`:
+Recurring findings in tests that "pass today" but a good portion wouldn't catch a real regression. If you recognize one of these while writing or reviewing a test, stop and fix it before moving on — details and before/after examples for items 1-7 in `references/anti-patterns.md`; items 8-11 in `references/integration-mirage-mock.md`; item 12 in "Spec holds the flow and the assertions" below:
 
 1. Generic `Proxy` mock that returns the same function/value for any key (`useActions`/`useGetters` as `new Proxy({}, { get: () => vi.fn() })`).
 2. Pinning a `v-if` flag (`isLoading`, `isPaginating`) to the same value always — the opposite branch is never exercised.
@@ -117,21 +90,21 @@ Recurring findings in tests that "pass today" but a good portion wouldn't catch 
 5. Leaving the riskiest logic in the file untested, while the trivial path has a test.
 6. Testing only the pure function extracted from a component and forgetting the `.vue` that consumes it.
 7. Stub name that doesn't match the real name of the imported component.
-8. A MirageJS model/factory/seed created for a feature but no route ever reads from `schema.db` for it (a "dead mock" that gives the impression data is served, when the real screen either gets no data or is actually fed by a different mechanism). See `templates/integration-mirage-mock.md`.
+8. A MirageJS model/factory/seed created for a feature but no route ever reads from `schema.db` for it (a "dead mock" that gives the impression data is served, when the real screen either gets no data or is actually fed by a different mechanism). See `references/integration-mirage-mock.md`.
 9. A MirageJS route with a hardcoded response and no `window.__<feature>MockConfig` failure branch — makes the error UI for that endpoint untestable without editing the route file itself.
 10. An ad-hoc `page.route` registered for an endpoint a feature's MirageJS `routes/index.js` already serves — the two compete/race depending on registration order instead of one clear source of truth.
 11. A standalone helper module that wraps `addMirage`/`setMirageMockConfig` (e.g. `pages/helpers/<Thing>.helper.js` exporting `mockX(page)` + a `DEFAULT_X` array). Every Mirage-enabled feature calls `addMirage` directly inside a POM method and exposes `setMockConfig()`; default seed data lives in `tests/specs/<Feature>/fixtures/index.js`. See "Playwright-side layout for Mirage" below.
 12. Top-level helper functions or constants shared across specs declared inside a spec file — see "Spec holds the flow and the assertions".
 
 ## Decision rule: unit vs. integration
-- **Pure logic** (form validation, data normalization, calculation) → extract to an exported function + direct unit test, no `mount`. → `templates/unit-pure-function.md`
+- **Pure logic** (form validation, data normalization, calculation) → extract to an exported function + direct unit test, no `mount`. → `references/unit-pure-function.md`
 - **API/service call** → **never write a unit test for a service module.** Services are already exercised by the integration tests (Playwright hits the real service code through the mocked endpoints), so a service unit test only duplicates that coverage. This applies to every service — including ones with internal pagination loops or payload mapping; cover those behaviors through the integration flow that consumes them. When auditing a PR, flag new service unit tests as unnecessary instead of asking for more of them.
-- **Global state** (Vuex/Pinia mutation/action/getter) → unit test the store **only when it contains real logic**: conditional branches (e.g. commit only on success, early return, error feedback dispatch), data transformation/merge (pagination append vs. replace, normalization, filtering, derived getters), or chaining of multiple dispatches/services. A store that only passes data through — a mutation that just assigns `state.x = payload`, an action that just calls the service and commits the result with no branching, a getter that just returns `state.x` — gets **no unit test**; it's already covered by the integration flow. Test only the specific mutations/actions/getters that carry logic, not the whole module for completeness. → `templates/unit-store-vuex.md`
+- **Global state** (Vuex/Pinia mutation/action/getter) → unit test the store **only when it contains real logic**: conditional branches (e.g. commit only on success, early return, error feedback dispatch), data transformation/merge (pagination append vs. replace, normalization, filtering, derived getters), or chaining of multiple dispatches/services. A store that only passes data through — a mutation that just assigns `state.x = payload`, an action that just calls the service and commits the result with no branching, a getter that just returns `state.x` — gets **no unit test**; it's already covered by the integration flow. Test only the specific mutations/actions/getters that carry logic, not the whole module for completeness. → `references/unit-store-vuex.md`
 - **Isolated component behavior** (emit an event, computed, show/hide based on prop/state, method wiring):
-  - no template involved → test directly via the component's `methods`/`computed`. → `templates/unit-container-no-mount.md`
-  - template involved (slot, conditional class, prop passed to a child) → `shallowMount` + `@vue/test-utils`. → `templates/unit-container-shallow-mount.md`
-- **Full flow** (real navigation, multiple chained API mocks, multi-step modal, real data rendered from mocks) → Playwright integration via Page Object. → `templates/integration-page-object.md` + `templates/integration-playwright-spec.md`
-  - If the feature already has `src/<Feature>/mocks/` built on `miragejs` (check: `grep -r miragejs src/<Feature>` and a `models/`/`factories/`/`routes/` subfolder structure), mock its REST endpoints through that server instead of ad-hoc `page.route` — see "Mocking backend for integration tests" below and `templates/integration-mirage-mock.md`. If the feature has no such folder, stay with the plain `page.route`/`mockFromList` pattern; don't introduce Mirage plumbing for a single spec.
+  - no template involved → test directly via the component's `methods`/`computed`. → `references/unit-container-no-mount.md`
+  - template involved (slot, conditional class, prop passed to a child) → `shallowMount` + `@vue/test-utils`. → `references/unit-container-shallow-mount.md`
+- **Full flow** (real navigation, multiple chained API mocks, multi-step modal, real data rendered from mocks) → Playwright integration via Page Object. → `references/integration-page-object.md` + `references/integration-playwright-spec.md`
+  - If the feature already has `src/<Feature>/mocks/` built on `miragejs` (check: `grep -r miragejs src/<Feature>` and a `models/`/`factories/`/`routes/` subfolder structure), mock its REST endpoints through that server instead of ad-hoc `page.route` — see "Mocking backend for integration tests" below and `references/integration-mirage-mock.md`. If the feature has no such folder, its existing REST mocks stay on `mockFromList`; a new REST mock follows step 3 of the decision rule in "Mocking backend for integration tests".
 
 ### Before removing an integration test in favor of a new unit test — checklist
 It's not enough that the unit test covers "the same function"; confirm the integration test doesn't verify something EXTRA:
@@ -144,39 +117,38 @@ Not all logic that appears in SPA screens lives in the app itself. Components co
 
 ## Test templates per layer
 
-Each file in `templates/` includes: when to use it, the generic code template (swap the names for your feature), and mutation-proofing/gotcha notes specific to that layer.
+Each file in `references/` includes: when to use it, the generic code template (swap the names for your feature), and mutation-proofing/gotcha notes specific to that layer.
 
 | Layer | Template | When to use |
 |---|---|---|
-| Pure function | `templates/unit-pure-function.md` | validation, calculation, formatting — no mock, no mount |
-| Store/Vuex | `templates/unit-store-vuex.md` | only mutations/actions/getters with real logic (branching, transformation, chaining), services mocked — pass-through store code is not tested |
-| Options API container, no mount | `templates/unit-container-no-mount.md` | `methods`/`computed` with no template logic |
-| Container/component via `shallowMount` | `templates/unit-container-shallow-mount.md` | behavior tied to the rendered template |
-| Page Object Model | `templates/integration-page-object.md` | API mocks reused across specs for a screen |
-| Playwright spec | `templates/integration-playwright-spec.md` | full flow consuming the Page Object |
-| Helper shared between specs | `templates/integration-shared-helper.md` | 2+ specs repeat the same post-setup interaction |
-| REST mock server (MirageJS) | `templates/integration-mirage-mock.md` | feature already ships `src/<Feature>/mocks/` on `miragejs` — models/factories/routes plus the Playwright-side `addMirage`/`setMirageMockConfig` bridge |
-| Anti-patterns | `templates/anti-patterns.md` | catalog of common mistakes to review/avoid |
-| Field notes (living log) | `templates/field-notes.md` | lessons learned across sessions — read before starting, append when done, see "Continuous learning loop" |
+| Pure function | `references/unit-pure-function.md` | validation, calculation, formatting — no mock, no mount |
+| Store/Vuex | `references/unit-store-vuex.md` | only mutations/actions/getters with real logic (branching, transformation, chaining), services mocked — pass-through store code is not tested |
+| Options API container, no mount | `references/unit-container-no-mount.md` | `methods`/`computed` with no template logic |
+| Container/component via `shallowMount` | `references/unit-container-shallow-mount.md` | behavior tied to the rendered template |
+| Page Object Model | `references/integration-page-object.md` | API mocks reused across specs for a screen |
+| Playwright spec | `references/integration-playwright-spec.md` | full flow consuming the Page Object |
+| Helper shared between specs | `references/integration-shared-helper.md` | 2+ specs repeat the same post-setup interaction, the feature already uses `specs/helpers/`, and no POM method fits |
+| REST mock server (MirageJS) | `references/integration-mirage-mock.md` | feature already ships `src/<Feature>/mocks/` on `miragejs` — models/factories/routes plus the Playwright-side `addMirage`/`setMirageMockConfig` bridge |
+| Anti-patterns | `references/anti-patterns.md` | catalog of common mistakes to review/avoid |
+| Field notes (team log) | `references/field-notes.md` | lessons learned across sessions — read before starting, see "Field notes" |
 
 ## Mocking backend for integration tests: MirageJS vs plain `page.route`
 
-Convenia's admin SPA has two coexisting integration-mock mechanisms — pick per
+A Convenia SPA can have two coexisting integration-mock mechanisms — pick per
 feature, not per spec:
 
 - **MirageJS** (`src/<Feature>/mocks/{models,factories,routes,seeds,fixtures}`,
   aggregated centrally in `src/mocks/*`, bootstrapped in `src/main.js` behind
   `VITE_USE_MOCK`): an in-browser fake REST server with real status codes,
-  pagination, and a `schema.db`. Currently used by `Chat`, `Files`,
-  `Specialist`, `Disc` (fully REST), `Settings` (SystemFields domain),
-  `Recruitment` (JobPosition tags only) and `Strategic` (REST download
-  endpoint only — its report data is GraphQL, mocked separately). Before
-  writing, grep `src/mocks/bootstrap/index.js` for the current list. Playwright seeds it
+  pagination, and a `schema.db`. A feature may adopt it fully, for one
+  domain, or for a single REST endpoint while its GraphQL data stays mocked
+  separately. Grep `src/mocks/bootstrap/index.js` for the features that use it
+  today. Playwright seeds it
   pre-navigation via `addMirage(page, { storageKey, factories, mockConfig })`
   and flips runtime failure scenarios via
   `setMirageMockConfig(page, { storageKey, mockConfig })`, both from
-  `tests/utils/index.js`. Full pattern: `templates/integration-mirage-mock.md`.
-- **Plain `page.route` / `mockFromList`** (`templates/integration-page-object.md`):
+  `tests/utils/index.js`. Full pattern: `references/integration-mirage-mock.md`.
+- **Plain `page.route` / `mockFromList`** (`references/integration-page-object.md`):
   every other feature. GraphQL calls, regardless of the feature, are mocked
   with `graphQLMocker.setQuery(...)`/`setQueryWithErrors(...)` (dynamic
   builder-based response) or `mockFromList(fixtureJson, page, graphQLMocker)`
@@ -185,17 +157,18 @@ feature, not per spec:
 
 **Decision rule when asked to write a new integration test:**
 1. Detect the feature's existing mechanism first (`grep -r miragejs
-   src/<Feature>`) — never introduce Mirage into a feature that doesn't
-   already have it, and never add a competing `page.route` for an endpoint a
+   src/<Feature>`), and never add a competing `page.route` for an endpoint a
    Mirage route already serves (double-mocking causes route-order races).
 2. Within a Mirage-enabled feature, still check whether the specific endpoint
    being tested is REST (→ add/extend a Mirage route) or GraphQL (→
    `graphQLMocker`) — a feature can legitimately use both for different
-   endpoints, as `Strategic` does.
-3. A brand-new feature with a pure-REST backend may adopt Mirage from scratch
-   only as a deliberate call (consistency with sibling AI/product features),
-   not as the silent default — flag it as an open decision rather than
-   assuming it.
+   endpoints.
+3. A new REST mock prefers MirageJS, per the front-end integration-tests
+   guide (read it through the `playbook` skill, `/playbook` on Claude Code,
+   and cite the range it returns). In a feature without Mirage yet, that means
+   delegating the `src/` side as in "Migrating a feature's mocks to MirageJS".
+   Existing `mockFromList` REST mocks stay as they are; migrating them is
+   optional. GraphQL always stays on `graphQLMocker`/`mockFromList`.
 
 ## Migrating a feature's mocks to MirageJS (delegate to `convenia-mirage-mocks`)
 
@@ -204,18 +177,17 @@ REST fixtures to MirageJS, or to add Mirage routes/models/factories to a
 feature (including extending an existing Mirage feature with a new domain or
 endpoint).
 
-1. **Invoke the peer skill `convenia-mirage-mocks:mirage-mocks`** (Skill tool)
-   for everything under `src/`: `src/<Feature>/mocks/{models,factories,routes,fixtures}`,
+1. **Delegate to the `mirage-mocks` skill** (`/convenia-mirage-mocks:mirage-mocks`
+   on Claude Code) for everything under `src/`: `src/<Feature>/mocks/{models,factories,routes,fixtures}`,
    the central aggregators in `src/mocks/{models,factories,routes,seeds,fixtures}/index.js`,
    the `applyMockBootstrap(server, '<key>')` line, and the path helpers in
    `src/<Feature>/services/**/names.js` that both the service and the Mirage
    route import. Feed it the endpoint list from the feature's services and
    the JSON fixtures being replaced (status codes, payload shapes, error
    messages) as the API contract.
-   - If the skill isn't available (plugin `convenia-mirage-mocks` not
-     installed or not loaded), **say so explicitly** and suggest
-     `/plugin install convenia-mirage-mocks@convenia-ai-devtools`; then fall
-     back to `templates/integration-mirage-mock.md`. Never silently skip it.
+   - `convenia-mirage-mocks` is an optional peer: when it cannot be used,
+     follow `peer-dependency-gates` as a degradation, naming the plugin to
+     install, and fall back to `references/integration-mirage-mock.md`.
 2. **This skill keeps the test side**: decide what to migrate (REST only —
    GraphQL stays on `graphQLMocker`/`mockFromList`), wire the POM, move the
    seed data to fixtures, rewrite the spec, delete the replaced JSON
@@ -249,34 +221,34 @@ endpoint).
   with `index.js` only spreading them.
 
 ## Mock isolation between tests (Vitest)
-`mockResolvedValueOnce`/`mockRejectedValueOnce` queue values on the mock for the **whole module**, not per `it()`. If a `describe` has more than one function/scenario using the same mock (e.g., `rest.get` called by several service functions, or by several tests of the same function), a value queued by a previous test that wasn't consumed "leaks" into the next test — classic symptom: a call count or return value that doesn't make sense looking only at the failing test, because the cause is in the PREVIOUS test. Rule: whenever a unit test file has more than one `it()` using the same module mock, add `beforeEach(() => { vi.resetAllMocks() })` in the top-level `describe` — not `clearAllMocks` (which only clears call history, not the `mockResolvedValueOnce` queue).
+`mockResolvedValueOnce`/`mockRejectedValueOnce` queue values on the mock for the **whole module**, not per `it()`. If a `describe` has more than one scenario using the same mock (e.g., a store action's service mock shared by several `it()` blocks, or a `useActions` mock reused across a container's tests), a value queued by a previous test that wasn't consumed "leaks" into the next test — classic symptom: a call count or return value that doesn't make sense looking only at the failing test, because the cause is in the PREVIOUS test. Rule: whenever a unit test file has more than one `it()` using the same module mock, add `beforeEach(() => { vi.resetAllMocks() })` in the top-level `describe` — not `clearAllMocks` (which only clears call history, not the `mockResolvedValueOnce` queue). The reset also wipes default implementations: before Vitest 3, `mockReset` turns every mock into one that returns `undefined`, including a `vi.fn().mockResolvedValue(...)` or `vi.fn(() => value)` set inside a `vi.mock` factory; from Vitest 3 on it restores only the implementation passed to `vi.fn(impl)`. So keep `vi.mock` factories as bare `vi.fn()` and set each default (`mockResolvedValue`, `mockReturnValue`) in the same `beforeEach`, after the reset — check the project's Vitest version in `package.json` before relying on the 3.x behavior.
 
 ## Spec holds the flow and the assertions; interactions and shared constants live in the Page Object
 A spec file declares the `test.extend` fixture, the `describe`/`beforeEach`, and the tests' steps and `expect`s. Nothing else is defined at the top of the spec:
 - **No top-level interaction functions in a spec** (`const navigateToX = ...`, `const openYAction = async ({ page }) => ...`, `const closeFeedback = ...`). Each becomes a POM method that uses `this.page` (e.g. `navigateToNextStages()`, `openTagAction({ tagId, action })`, `closeFeedback({ testId })`), and the spec calls `pom.method(...)`. Navigation shortcuts wrap the existing POM navigation method instead of duplicating it.
-- **Constants used by 2+ specs, or by a spec and its POM** (entity ids, card/row testids, fixed URLs) go in `tests/specs/<Feature>/<Area>/pages/constants.js`, imported by both the POM and the specs — one source of truth. Reference in the repo: `tests/specs/Benefits/Details/BulkEdit/pages/constants.js`. Export the raw id and derive testids from it (`` `candidate-card-${CANDIDATE_ID}` ``) so other testid shapes (`selectable-card-`, `row-`) reuse the same id.
+- **Constants used by 2+ specs, or by a spec and its POM** (entity ids, card/row testids, fixed URLs) go in `tests/specs/<Feature>/<Area>/pages/constants.js`, imported by both the POM and the specs — one source of truth. Export the raw id and derive testids from it (`` `candidate-card-${CANDIDATE_ID}` ``) so other testid shapes (`selectable-card-`, `row-`) reuse the same id.
 - **A constant used only in one spec stays in that spec.** A value that already exists in a fixture (e.g. a seeded record's id) is derived from it (`const [ { id: EDITABLE_TAG_ID } ] = defaultTags`), never re-typed.
 - **When you move a constant to `pages/constants.js`, replace the same literal in the sibling specs/POMs of that area too** (testid strings, `navigateTo({ id })` args, glob URL strings via template literal). Leave literal regexes and recorded JSON fixtures alone.
 
-## Integração: extracting a helper shared between specs (Playwright)
-New shared interactions go on the Page Object (previous section). `tests/specs/<Feature>/specs/helpers/` modules exist in some features; keep using them where they already exist, but don't add new spec-level helper modules when a POM method fits. When 2+ specs repeat the **same post-setup interaction sequence** (not the setup itself, which can legitimately differ per entry point), extract a helper function to `tests/specs/<Feature>/specs/helpers/<name>.js`, keeping each spec's specific setup in the original file. Rule: only extract the part that is identical across the specs; if the setup differs (different route, different mock), don't force both into a single helper — the helper covers only the real intersection, the rest stays at the call site. Full template in `templates/integration-shared-helper.md`.
+## Integration: extracting a helper shared between specs (Playwright)
+New shared interactions go on the Page Object (previous section). `tests/specs/<Feature>/specs/helpers/` modules exist in some features; keep using them where they already exist, but don't add new spec-level helper modules when a POM method fits. When 2+ specs repeat the **same post-setup interaction sequence** (not the setup itself, which can legitimately differ per entry point), extract a helper function to `tests/specs/<Feature>/specs/helpers/<name>.js`, keeping each spec's specific setup in the original file. Rule: only extract the part that is identical across the specs; if the setup differs (different route, different mock), don't force both into a single helper — the helper covers only the real intersection, the rest stays at the call site. Full template in `references/integration-shared-helper.md`.
 
 ## Integration rules (Playwright)
-- Selectors: always `getByTestId`/`getByRole`. Avoid a loose CSS selector when a testid exists.
-- Never `page.waitForTimeout()`/manual `setTimeout`. Use `expect(locator)` with auto-wait (`expect.timeout` is already configured in the project's `playwright.config.js` — usually 5s local / 10s CI-container).
-- Page Object Model: reuse existing methods (`mockAPIData`, `start`, `mockPageSetup`) instead of duplicating mocks in each spec. If several specs of the same feature repeat the same mock block in `beforeEach`, add a convenience method to the Page Object (e.g., an `mockXPageSetup()` that aggregates the base `mockPageSetup()` plus sub-area-specific mocks) — see `templates/integration-page-object.md`.
-- **Default every new mock to a JSON fixture + `mockFromList`** (see `templates/integration-page-object.md`), not a hand-written `page.route(...).fulfill(...)` — this is the single most repeated PR review comment across features, so treat it as the starting point, not something to fix after review flags it. This includes POST/PUT create/edit mocks: even though the body comes from a form, a Playwright test fills that form with fixed literal values (e.g. `fillTemplateForm({ name: 'Novo template de teste', ... })`), so the real request body is fully deterministic — trace it once (component → payload-building logic → service call) and hardcode the resulting shape as the fixture's `postData`. Don't assume "the body comes from a form" makes it unmockable; only a body that genuinely varies between runs (a generated id/timestamp, per-test-parametrized input) does.
+- Selectors: new code locates elements with `getByTestId`. When the element has no `data-testid`, add one — on a native element or a wrapper when the target is a Vue 2 functional component such as `CTypo`, which drops unknown attributes. `getByRole` is a fallback only; CSS and text locators stay in legacy code. Confirm the current rule through the `playbook` skill, topic front-end integration tests.
+- Never `page.waitForTimeout()`/manual `setTimeout`. Use `expect(locator)` with auto-wait (`expect.timeout` is already configured in the project's `playwright.config.js`; read the actual local and CI values there, or from `TEST_EXPECT_TIMEOUT`, instead of assuming one).
+- Page Object Model: reuse existing methods (`mockAPIData`, `start`, `mockPageSetup`) instead of duplicating mocks in each spec. If several specs of the same feature repeat the same mock block in `beforeEach`, add a convenience method to the Page Object (e.g., an `mockXPageSetup()` that aggregates the base `mockPageSetup()` plus sub-area-specific mocks) — see `references/integration-page-object.md`.
+- **Default every new GraphQL mock, and every legacy fixture-mocked REST endpoint, to a JSON fixture + `mockFromList`** (see `references/integration-page-object.md`), not a hand-written `page.route(...).fulfill(...)` — this is the single most repeated PR review comment across features, so treat it as the starting point, not something to fix after review flags it. A new REST mock prefers MirageJS (see "Mocking backend for integration tests"). This includes POST/PUT create/edit mocks: even though the body comes from a form, a Playwright test fills that form with fixed literal values (e.g. `fillTemplateForm({ name: 'Novo template de teste', ... })`), so the real request body is fully deterministic — trace it once (component → payload-building logic → service call) and hardcode the resulting shape as the fixture's `postData`. Don't assume "the body comes from a form" makes it unmockable; only a body that genuinely varies between runs (a generated id/timestamp, per-test-parametrized input) does.
   - When the fixture's route overrides an endpoint another mock already serves on the same path (e.g. a list's base success `GET` mock, with a `POST` create mock layered on top), **don't register a second, narrower `mockFromList` call** — it replaces the whole route handler and the earlier method's mock stops firing, since `mockFromList`'s handler never falls back to a previously-registered one. Instead spread the base fixture's array together with the new entry into ONE call: `mockFromList([ ...GetItems, ...CreateItemSuccess ], this.page, this.graphQLMocker)`.
-  - **JSON fixtures live in `tests/specs/<Feature>/data/`** (subfolders by domain allowed, e.g. `data/Goals/`, `data/Objectives/`), never in `RequestMocks/`, `mocks/`, `fixtures/` or similar — this is the front-end playbook standard (`convenia/obsidian-front` → `Playbook/testing.md`) and a recurring PR review comment. When creating a new feature's fixtures, start in `data/`; when touching a feature that still uses `RequestMocks/`, rename the folder with `git mv` and update every import path (`grep -rl "<Feature>/RequestMocks"`), then confirm with eslint and `npx playwright test tests/specs/<Feature> --list`. Don't confuse this with `src/<Feature>/mocks/` (MirageJS server), which keeps its own name.
+  - **JSON fixtures live in `tests/specs/<Feature>/data/`** (subfolders by domain allowed, e.g. `data/Goals/`, `data/Objectives/`), never in `RequestMocks/`, `mocks/`, `fixtures/` or similar — a recurring PR review comment; confirm the current rule through the `playbook` skill (`/playbook` on Claude Code), topic front-end tests. When creating a new feature's fixtures, start in `data/`; when touching a feature that still uses `RequestMocks/`, rename the folder with `git mv` and update every import path (`grep -rl "<Feature>/RequestMocks"`), then confirm with eslint and `npx playwright test tests/specs/<Feature> --list`. Don't confuse this with `src/<Feature>/mocks/` (MirageJS server), which keeps its own name.
   - The only case that still needs a hand-written, parametrized `page.route` (kept as a named Page Object method, never inlined in the spec) is a list/search endpoint whose response depends on a URL query string — `mockFromList` never inspects query params, so there's no fixture shape that can match it. When that method overrides a route another mock already serves for a different method, keep a `route.fallback()` branch for the other methods.
-- One spec file per functional area, not per whole page. When a file passes ~300-400 lines or gets slow, it's a candidate for a split. Name files by area (`<Feature><Area>.spec.js`), preserving the imports/constants each new file actually uses (run lint afterward — see "Commands"). After a split, confirm the total test count didn't change (`npx playwright test <path> --list | tail -1`) before and after.
+- One spec file per functional area, not per whole page. When a file passes ~300-400 lines or covers distinct screens, it's a candidate for a split — for organization, not speed: with `fullyParallel: true` Playwright already spreads tests across workers, so splitting a slow file does not cut total runtime. Name files by area (`<Feature><Area>.spec.js`), preserving the imports/constants each new file actually uses (run lint afterward — see "Commands"). After a split, confirm the total test count didn't change (`npx playwright test <path> --list | tail -1`) before and after.
 - When moving/renaming specs, check the file's imports: not every spec uses the absolute alias (`@tests/specs/<Feature>/...`) — some still import mocks via a relative path (`../mocks/X`), which silently breaks when moved to a different folder (`import/no-unresolved` in eslint catches this, but only if you run it). Prefer the absolute alias when fixing, it's more robust to future moves.
 
 ## Organizing specs into subfolders (large features)
 When a feature accumulates many specs covering more than one clearly distinct screen/route (rule of thumb: more than ~10 specs, or more than one screen/main container), split `tests/specs/<Feature>/specs/` into subfolders by screen domain — don't leave everything loose in a single `specs/`. Illustrative example: a feature with 22 loose specs covering 4 domains (list, single-item detail, form wizard, overview) was reorganized into `specs/{DomainA,DomainB,DomainC,DomainD}/`.
 
 - **Mirror `src` when the container structure is already hierarchical.** E.g.: `containers/Feature/Detail/{SubA,SubB}` in the source code → `specs/Detail/{SubA,SubB}/` in the specs. This makes it trivial to find the test from the component (and vice versa).
-- **`pages/`, `mocks/`, `data/` stay single at the feature root** — only `specs/` gets subfolders. Only split those too if the Page Object itself is exclusive to a single domain; otherwise (a Page Object reused by specs from different domains) splitting fragments reused mock methods unnecessarily.
+- **`pages/`, `data/` and, in a Mirage-enabled feature, `fixtures/` (Mirage seed defaults) stay single at the feature root** — only `specs/` gets subfolders. Only split those too if the Page Object itself is exclusive to a single domain; otherwise (a Page Object reused by specs from different domains) splitting fragments reused mock methods unnecessarily.
 - **The file name keeps the parent domain prefix even inside the subfolder** (e.g., `Cycles/CyclesTemplates.spec.js`, not `Cycles/Templates.spec.js`) — makes it easier to find the right file from an isolated name search (editor, a CI report that only shows the basename), without depending on the full path.
 - **Plural/singular convention as a semantic signal**: plural prefix (`Cycles`, `Employees`) for list/collection screens; singular prefix (`Cycle`, `Employee`) for a single instance's detail screen.
 - **The top-level `describe()` must be unique within the entire feature** — never duplicate the same text between two files (e.g., two specs for the same screen both with `describe('MyScreen', ...)` become indistinguishable in the Playwright report; use `'MyScreen - Grid View'` / `'MyScreen - List View'`).
@@ -287,12 +259,11 @@ When a feature accumulates many specs covering more than one clearly distinct sc
 Convenia requires every PR's **diff coverage** (coverage of only the lines the
 branch actually changed, not the whole repo) to clear a minimum percentage
 before the PR validation passes. The minimum itself is set by the Tech Lead,
-not fixed by this skill — today that value is **80%** — and PRs that fall
-under a documented exception can bypass the check via the `coverage-bypass`
-label instead of being padded with filler tests. Source of truth:
-`corpus/convencoes-de-desenvolvimento/front-end/testes/cobertura.md:53-66`
-(via the `convenia-playbook:playbook` skill) — re-check it if the number seems
-off, don't assume 80% is hardcoded forever.
+not fixed by this skill — and PRs that fall under a documented exception can
+bypass the check via the `coverage-bypass` label instead of being padded with
+filler tests. Read the current threshold and exception list through the
+`playbook` skill (`/playbook` on Claude Code), topic front-end test coverage,
+and cite the range it returns; never assume a number.
 
 Run this gate whenever you're asked to validate/prepare a PR for review, or as
 the last step of any task that changed application code destined for a PR.
@@ -308,25 +279,21 @@ the last step of any task that changed application code destined for a PR.
    against `origin/main` by default (`--branch` to target another base). The
    percentage prints as `Coverage: NN%` and the full breakdown lands in
    `coverage-reports/complete/diff-coverage.html`.
-2. **Check for an exception before writing anything.** If the PR is a ticket-
-   linked change, a mass mechanical refactor (e.g., a string rename across
-   many files), an emergency hotfix, or a case already negotiated with the
-   Tech Lead, say so and point at the `coverage-bypass` label instead of
-   forcing coverage up artificially.
+2. **Check for an exception before writing anything.** If the PR falls under
+   an exception in the list the playbook returned, say so and point at the
+   label the playbook names for it instead of forcing coverage up
+   artificially.
 3. **≥ threshold → done.** Report the percentage and stop; no filler tests.
 4. **< threshold → identify the uncovered new/changed lines** from the HTML
-   report (or the `diff-cover` stdout), file by file. Skip files that
-   legitimately don't need coverage per the playbook's "Ignorar cobertura"
-   list: pure data/id/constant files, thin third-party wrappers, test
-   helpers/utilities themselves, or anything dev+reviewer explicitly agreed is
-   unnecessary. Also skip service modules (never unit-tested — covered by
+   report (or the `diff-cover` stdout), file by file. Skip files the
+   playbook's ignore-coverage list (read above) exempts. Also skip service modules (never unit-tested — covered by
    integration) and store code with no logic (pure pass-through
    mutations/actions/getters); if their lines are still uncovered, close the
    gap with the integration flow that consumes them, not a unit test.
 5. **For every remaining uncovered file, apply "Decision rule: unit vs.
    integration" above** to pick the right layer (pure function, store with
    logic, container with/without mount, or full Playwright flow), then write
-   the test from the matching file in `templates/`.
+   the test from the matching file in `references/`.
 6. **The new test must still pass the mutation-testing mindset** (see above)
    — a test that only exists to move the coverage number without catching a
    real behavior change is worse than the gap it "fixed": it hides the real
@@ -338,7 +305,7 @@ the last step of any task that changed application code destined for a PR.
 ## Review mode: audit branch changes and gate the fixes
 A qualitative, interactive companion to the numeric "Coverage gate" above.
 Use it when asked to review a branch/PR's tests (e.g. "revise os testes da PR
-atual", "liste os pontos de teste dessa branch", `/test-standards review`) —
+atual", "liste os pontos de teste dessa branch") —
 it flags weak or missing test coverage in the changed lines using the
 mutation-testing mindset and the anti-patterns catalog, even when diff
 coverage already clears the threshold, then lets the user decide what to do
@@ -365,9 +332,9 @@ or silently doing nothing.
      integration tests" and its anti-patterns (dead mock, hardcoded route
      with no failure branch, competing `page.route` for a Mirage-served
      endpoint, standalone Mirage helper) and "Playwright-side layout for
-     Mirage" — see `templates/integration-mirage-mock.md`. If the PR is a
-     Mirage migration, also invoke `convenia-mirage-mocks:mirage-mocks` to
-     check the `src/<Feature>/mocks` side against its conventions.
+     Mirage" — see `references/integration-mirage-mock.md`. If the PR is a
+     Mirage migration, also delegate the `src/<Feature>/mocks` side to the
+     `mirage-mocks` skill, as in "Migrating a feature's mocks to MirageJS".
 3. **Write each finding as a short comment**: file:line (or file/behavior
    when no single line applies), what's untested or weak today, and the
    concrete mutation that would slip through unnoticed. Order real gaps (a
@@ -390,7 +357,7 @@ or silently doing nothing.
        assertion, cosmetics, or optional cleanup).
      - Example: `[COBERTURA] [ALTA] O teste começa com a lista vazia e
        confere que continua vazia; se o guard for removido, nada quebra.`
-   - When the user picks posting to the PR, publish all approved findings
+   - When the user chose to post at step 4, publish all approved findings
      as **one** review (`gh api -X POST .../pulls/<N>/reviews` with a
      `comments` array, `event: "COMMENT"`), with each finding inline on its
      line in the diff. Anchor to `side: "LEFT"` when the finding is about
@@ -398,24 +365,24 @@ or silently doing nothing.
      - Every code `suggestion` must hold real, runnable code. Trace the
        actual values first (e.g. what a normalizer really returns), and
        never put a placeholder in it.
-4. **Halt at a User-Input Gate before touching any file.** This is what makes
-   Review mode different from "Coverage gate", which writes the missing tests
-   directly once under threshold. Present the findings list, then invoke
-   `AskUserQuestion` (per the `user-input-gates` skill's protocol — a real
-   tool call, never a numbered list in text) with per-finding or batched
-   multi-select options: "Corrigir agora" / "Pular por enquanto" / "Descartar
-   (não é um problema real)". Never write a test for a finding the user
-   didn't approve.
+4. **Halt before touching any file.** This is what makes Review mode different
+   from "Coverage gate", which writes the missing tests directly once under
+   threshold. Present the findings list, then require an explicit user choice
+   per `user-input-gates` § User Interaction Protocol, per finding or batched
+   as a multi-select: fix now / skip for now / discard (not a real problem).
+   Never write a test for a finding the user didn't approve. When a PR is in
+   scope, require a second, separate explicit choice: post the approved
+   findings to the PR as one review, or keep them local. Keeping them local is
+   the safe default and the outcome whenever no choice can be made.
 5. **For every finding approved to fix**, write it with the matching
-   `templates/` file for the layer "Decision rule: unit vs. integration"
+   `references/` file for the layer "Decision rule: unit vs. integration"
    picks, then run the affected test file(s) to confirm green before moving
    to the next finding.
 6. **Close with a one-line-per-finding outcome** — fixed / skipped /
    discarded — and, if it was also run, the numeric "Coverage gate" result
    alongside it, so the qualitative and quantitative views land together.
-7. The "Continuous learning loop" still applies at the end: draft (never
-   auto-write) a field note if the review surfaced a genuinely new, reusable
-   gotcha, per that section's gate.
+7. "Field notes" still applies at the end: draft (never auto-write) a note if
+   the review surfaced a new, reusable gotcha, per that section's gate.
 
 ## Diagnosis: an integration test is "broken" and I didn't change anything
 Before assuming a real regression in the code, rule out environment causes:

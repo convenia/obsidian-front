@@ -2,6 +2,8 @@
 
 **When to use:** pure logic extracted into an exported function (form validation, data normalization, calculation, text formatting) — no `mount`, no mock, call the function directly.
 
+Replace `toBeNull()` in the boundary case with the function's real fallback value.
+
 ```js
 import { describe, it, expect } from 'vitest'
 import { myPureFunction } from '../myPureFunction'
@@ -12,7 +14,7 @@ describe('myPureFunction', () => {
   })
 
   it('should <behavior at the boundary/error case>', () => {
-    expect(myPureFunction(invalidInput)).toBeNull() // or the real fallback value
+    expect(myPureFunction(invalidInput)).toBeNull()
   })
 })
 ```

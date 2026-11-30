@@ -16,10 +16,18 @@ describe('<Feature>/store/Something', () => {
   beforeEach(() => { vi.resetAllMocks() })
 
   describe('mutations', () => {
-    it('should replace the list when there is no pagination', () => {
+    it('should append the new page to the list when paginating', () => {
+      const state = { items: [ { id: 'first' } ] }
+
+      store.mutations[types.SET_ITEMS](state, { items: [ { id: 'second' } ], isPaginating: true })
+
+      expect(state.items).toEqual([ { id: 'first' }, { id: 'second' } ])
+    })
+
+    it('should replace the list when not paginating', () => {
       const state = { items: [ { id: 'stale' } ] }
 
-      store.mutations[types.SET_ITEMS](state, { items: [ { id: 'fresh' } ] })
+      store.mutations[types.SET_ITEMS](state, { items: [ { id: 'fresh' } ], isPaginating: false })
 
       expect(state.items).toEqual([ { id: 'fresh' } ])
     })
