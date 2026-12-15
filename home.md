@@ -23,6 +23,7 @@ Este vault funciona como um segundo cerebro operacional para orientar devs e IA 
 - [[Templates/templates]]
 - [[Projects/projects]]
 - [[Tools/tools]]
+- [[Features/features]]
 
 ## Como comecar uma migracao de card
 
